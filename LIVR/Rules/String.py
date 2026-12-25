@@ -151,10 +151,12 @@ class Like(object):
             self._flag = str(args[2]).lower()
         except:
             self._flag = ''
+        # An invalid pattern is an error of the schema: it raises when the validator is built
+        self._regexp = re.compile(self._sample, re.U | (re.I if self._flag == 'i' else 0))
 
     @base_string_check
     def __call__(self, value, unuse, output):
-        if not re.search(self._sample, constants.TO_STRING(value), re.U | (re.I if self._flag == 'i' else 0)):
+        if not self._regexp.search(constants.TO_STRING(value)):
             return 'WRONG_FORMAT'
         output.append(value)
 
