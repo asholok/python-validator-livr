@@ -5,7 +5,7 @@ on: [push, pull_request]
 jobs:
   test:
     name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # the newest one with Python 3.9
     strategy:
       fail-fast: false
       matrix:
