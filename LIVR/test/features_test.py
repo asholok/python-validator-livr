@@ -1,5 +1,6 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
+import json
 import os
 import sys
 import unittest
@@ -171,6 +172,49 @@ class TestDecimal(unittest.TestCase):
         validator = Validator.Validator({'string': 'decimal', 'number': 'decimal'})
 
         self.assertEqual(validator.validate({'string': '-200', 'number': -200}), {'string': -200, 'number': -200})
+
+
+class TestFiniteNumbers(unittest.TestCase):
+    # NaN passes every comparison, so it must not reach the bounds
+    RULES = [{'max_number': 10}, {'min_number': 0}, {'number_between': [0, 10]}, {'max_decimals': 2}]
+
+    def validate(self, rule, value):
+        validator = Validator.Validator({'number': rule})
+        output = validator.validate({'number': value})
+        return output['number'] if output else validator.get_errors()['number']
+
+    def test_not_numbers(self):
+        values = [float('nan'), float('inf'), float('-inf'), 10 ** 400, '1' + '0' * 400,
+                  'nan', 'NaN', 'inf', '-inf', 'Infinity', '1e999', '1_0', u'\u0665']
+        for rule in self.RULES:
+            for value in values:
+                self.assertEqual(self.validate(rule, value), 'NOT_NUMBER', (rule, value))
+
+    def test_json_constants(self):
+        # json.loads() reads NaN and Infinity, and 1e999 is Infinity
+        for text in ['NaN', 'Infinity', '-Infinity', '1e999']:
+            for rule in self.RULES:
+                self.assertEqual(self.validate(rule, json.loads(text)), 'NOT_NUMBER', (rule, text))
+
+    def test_numbers(self):
+        for value, expected in [(5, 5), ('5', 5), (' 5 ', 5), ('+5', 5), ('.5', 0.5), ('5.', 5.0),
+                                ('1e1', 10.0), (5.5, 5.5), ('0', 0)]:
+            for rule in self.RULES[:3]:
+                output = self.validate(rule, value)
+                self.assertEqual(output, expected)
+                self.assertEqual(type(output), type(expected))
+
+    def test_booleans(self):
+        # LIVR 2.0 does not define booleans in these rules, they pass as before
+        for value in [True, False]:
+            for rule in self.RULES[:3]:
+                self.assertIs(self.validate(rule, value), value)
+
+    def test_bounds(self):
+        self.assertEqual(self.validate({'max_number': 10}, 10.5), 'TOO_HIGH')
+        self.assertEqual(self.validate({'min_number': 0}, '-1'), 'TOO_LOW')
+        self.assertEqual(self.validate({'number_between': [0, 10]}, 11), 'TOO_HIGH')
+        self.assertEqual(self.validate({'number_between': [0, 10]}, '-0.5'), 'TOO_LOW')
 
 
 class Upper(object):
