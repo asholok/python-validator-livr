@@ -1,0 +1,46 @@
+# Publishes to PyPI when a tag like v2.5.0 is pushed, with the OIDC token of
+# GitHub Actions: https://docs.pypi.org/trusted-publishers/
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: The tag matches the version in setup.py
+        run: |
+          pip install build setuptools twine
+          test "$GITHUB_REF_NAME" = "v$(python setup.py --version)"
+      - run: python LIVR/test/case_handler.py
+      - run: python LIVR/test/features_test.py
+      # Not dist/: it has the files of old releases
+      - run: python -m build --outdir release
+      - run: twine check --strict release/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
