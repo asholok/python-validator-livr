@@ -153,7 +153,7 @@ is_auto_trim - asks validator to trim all values before validation. Output will 
 
 
 Validator.Validator.register_default_rules({"rule_name": rule_builder })
-----------------------------------------------------------------------
+------------------------------------------------------------------------
 
 rule_builder - is a function reference which will be called for building single rule validator.
 ::
